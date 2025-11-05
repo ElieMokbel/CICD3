@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: requests-counter
+  labels:
+    app: requests-counter
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: requests-counter
+  template:
+    metadata:
+      labels:
+        app: requests-counter
+    spec:
+      volumes:
+        - name: log-volume
+          emptyDir: {}
+      containers:
+        # Main app container
+        - name: requests-counter
+          image: requests-counter:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+          env:
+            - name: REDIS_HOST
+              value: "redis-service"
+            - name: REDIS_PORT
+              value: "6379"
+          volumeMounts:
+            - name: log-volume
+              mountPath: /var/log
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 5000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 5000
+            initialDelaySeconds: 30
+            periodSeconds: 10
+
+        # Logging sidecar: tails the app log file and prints to stdout
+        - name: log-watcher
+          image: busybox:1.36.1
+          command: ["/bin/sh", "-c", "touch /var/log/app.log && tail -n+1 -F /var/log/app.log"]
+          volumeMounts:
+            - name: log-volume
+              mountPath: /var/log

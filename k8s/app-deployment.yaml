@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: requests-counter
+  labels:
+    app: requests-counter
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: requests-counter
+  template:
+    metadata:
+      labels:
+        app: requests-counter
+    spec:
+      containers:
+        - name: requests-counter
+          image: requests-counter:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+          env:
+            - name: REDIS_HOST
+              value: "redis-service"
+            - name: REDIS_PORT
+              value: "6379"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 5000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 5000
+            initialDelaySeconds: 30
+            periodSeconds: 10
